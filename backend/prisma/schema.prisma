@@ -1,0 +1,271 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model StudentUser {
+  id                         String               @id @default(uuid())
+  login_code                 String               @unique
+  email                      String               @unique
+  password_hash              String
+  is_active                  Boolean              @default(true)
+  token_version              Int                  @default(1)
+  password_reset_token_hash  String?
+  password_reset_expires_at  DateTime?
+  last_login_at              DateTime?
+  created_at                 DateTime             @default(now())
+  updated_at                 DateTime             @updatedAt
+
+  profile                    StudentProfile?
+  applications               OutpassApplication[]
+  notifications              Notification[]       @relation("StudentNotifications")
+
+  @@map("student_users")
+}
+
+model StudentProfile {
+  id                     String      @id @default(uuid())
+  student_user_id        String      @unique
+  full_name              String
+  father_name            String
+  roll_number            String?
+  branch_id              String
+  academic_year          String
+  mobile_number          String?
+  profile_photo_key      String?     @unique
+  profile_photo_mime     String?
+  profile_photo_size     Int?
+  profile_photo_checksum String?
+  created_at             DateTime    @default(now())
+  updated_at             DateTime    @updatedAt
+
+  student_user           StudentUser @relation(fields: [student_user_id], references: [id], onDelete: Cascade)
+  branch                 Branch      @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+
+  @@index([branch_id], map: "idx_student_profiles_branch")
+  @@map("student_profiles")
+}
+
+model StaffUser {
+  id                     String               @id @default(uuid())
+  full_name              String
+  email                  String               @unique
+  password_hash          String
+  role                   String
+  phone_number           String?
+  is_active              Boolean              @default(true)
+  token_version          Int                  @default(1)
+  last_login_at          DateTime?
+  created_at             DateTime             @default(now())
+  updated_at             DateTime             @updatedAt
+
+  hod_mappings           BranchHodMapping[]   @relation("HodMappings")
+  assigned_mappings      BranchHodMapping[]   @relation("MappingAssignedBy")
+  assigned_applications  OutpassApplication[] @relation("AssignedHodApplications")
+  reviewed_applications  OutpassApplication[] @relation("ReviewedByApplications")
+  issued_qr_passes       QrPass[]             @relation("IssuedQrPasses")
+  gate_logs              GateLog[]            @relation("WatchmanGateLogs")
+  notifications          Notification[]       @relation("StaffNotifications")
+  updated_settings       SystemSetting[]      @relation("SettingsUpdatedBy")
+
+  @@index([role, is_active], map: "idx_staff_users_role_active")
+  @@map("staff_users")
+}
+
+model Branch {
+  id               String               @id @default(uuid())
+  code             String               @unique
+  name             String               @unique
+  is_active        Boolean              @default(true)
+  created_at       DateTime             @default(now())
+  updated_at       DateTime             @updatedAt
+
+  student_profiles StudentProfile[]
+  hod_mappings     BranchHodMapping[]
+  applications     OutpassApplication[]
+
+  @@index([is_active], map: "idx_branches_active")
+  @@map("branches")
+}
+
+model BranchHodMapping {
+  id             String               @id @default(uuid())
+  branch_id      String
+  hod_user_id    String
+  is_active      Boolean              @default(true)
+  assigned_by_id String
+  assigned_at    DateTime             @default(now())
+  unassigned_at  DateTime?
+  created_at     DateTime             @default(now())
+
+  branch         Branch               @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+  hod_user       StaffUser            @relation("HodMappings", fields: [hod_user_id], references: [id], onDelete: Restrict)
+  assigned_by    StaffUser            @relation("MappingAssignedBy", fields: [assigned_by_id], references: [id], onDelete: Restrict)
+  applications   OutpassApplication[]
+
+  @@index([branch_id, assigned_at], map: "idx_branch_hod_history")
+  @@map("branch_hod_mapping")
+}
+
+model OutpassApplication {
+  id                         String                  @id @default(uuid())
+  reference_number           String                  @unique
+  student_user_id            String
+  snapshot_student_name      String
+  snapshot_father_name       String
+  snapshot_roll_number       String?
+  snapshot_academic_year     String
+  snapshot_mobile_number     String?
+  snapshot_profile_photo_key String?
+  branch_id                  String
+  hod_mapping_id             String
+  assigned_hod_id            String
+  reviewed_by_id             String?
+  outpass_type               String
+  reason                     String
+  destination                String?
+  departure_at               DateTime
+  expected_return_at         DateTime
+  actual_exit_at             DateTime?
+  actual_return_at           DateTime?
+  status                     String                  @default("PENDING")
+  rejection_reason           String?
+  reviewed_at                DateTime?
+  created_at                 DateTime                @default(now())
+  updated_at                 DateTime                @updatedAt
+
+  student_user               StudentUser             @relation(fields: [student_user_id], references: [id], onDelete: Restrict)
+  branch                     Branch                  @relation(fields: [branch_id], references: [id], onDelete: Restrict)
+  hod_mapping                BranchHodMapping        @relation(fields: [hod_mapping_id], references: [id], onDelete: Restrict)
+  assigned_hod               StaffUser               @relation("AssignedHodApplications", fields: [assigned_hod_id], references: [id], onDelete: Restrict)
+  reviewed_by                StaffUser?              @relation("ReviewedByApplications", fields: [reviewed_by_id], references: [id], onDelete: Restrict)
+  attachments                ApplicationAttachment[]
+  qr_pass                    QrPass?
+  gate_logs                  GateLog[]
+  notifications              Notification[]
+
+  @@index([student_user_id, created_at], map: "idx_apps_student_created")
+  @@index([branch_id, status, created_at], map: "idx_apps_branch_status_created")
+  @@index([status, created_at], map: "idx_apps_status_created")
+  @@index([reviewed_by_id], map: "idx_apps_reviewed_by")
+  @@map("outpass_applications")
+}
+
+model ApplicationAttachment {
+  id                String             @id @default(uuid())
+  application_id    String
+  original_filename String
+  storage_key       String             @unique
+  mime_type         String
+  size_bytes        Int
+  sha256_checksum   String
+  uploaded_at       DateTime           @default(now())
+
+  application       OutpassApplication @relation(fields: [application_id], references: [id], onDelete: Cascade)
+
+  @@index([application_id], map: "idx_attachments_app_id")
+  @@map("application_attachments")
+}
+
+model QrPass {
+  id             String             @id @default(uuid())
+  application_id String             @unique
+  pass_code      String             @unique
+  token_salt     String
+  token_hash     String             @unique
+  pass_status    String             @default("ACTIVE")
+  issued_by_id   String
+  issued_at      DateTime           @default(now())
+  valid_from     DateTime
+  valid_until    DateTime
+  exited_at      DateTime?
+  returned_at    DateTime?
+  revoked_at     DateTime?
+
+  application    OutpassApplication @relation(fields: [application_id], references: [id], onDelete: Restrict)
+  issued_by      StaffUser          @relation("IssuedQrPasses", fields: [issued_by_id], references: [id], onDelete: Restrict)
+  gate_logs      GateLog[]
+
+  @@index([pass_status, valid_until], map: "idx_qr_passes_status")
+  @@map("qr_passes")
+}
+
+model GateLog {
+  id                  String             @id @default(uuid())
+  pass_id             String
+  application_id      String
+  watchman_id         String
+  action_type         String
+  verification_method String             @default("QR_SCAN")
+  gate_name           String?
+  remarks             String?
+  recorded_at         DateTime           @default(now())
+
+  qr_pass             QrPass             @relation(fields: [pass_id], references: [id], onDelete: Restrict)
+  application         OutpassApplication @relation(fields: [application_id], references: [id], onDelete: Restrict)
+  watchman            StaffUser          @relation("WatchmanGateLogs", fields: [watchman_id], references: [id], onDelete: Restrict)
+
+  @@unique([pass_id, action_type], map: "uq_gate_logs_pass_action")
+  @@index([recorded_at], map: "idx_gate_logs_recorded_at")
+  @@index([watchman_id, recorded_at], map: "idx_gate_logs_watchman")
+  @@index([application_id], map: "idx_gate_logs_app_id")
+  @@map("gate_logs")
+}
+
+model Notification {
+  id                   String              @id @default(uuid())
+  recipient_staff_id   String?
+  recipient_student_id String?
+  application_id       String?
+  channel              String              @default("IN_APP")
+  event_type           String
+  title                String
+  message              String
+  delivery_status      String              @default("PENDING")
+  is_read              Boolean             @default(false)
+  read_at              DateTime?
+  created_at           DateTime            @default(now())
+
+  recipient_staff      StaffUser?          @relation("StaffNotifications", fields: [recipient_staff_id], references: [id], onDelete: Cascade)
+  recipient_student    StudentUser?        @relation("StudentNotifications", fields: [recipient_student_id], references: [id], onDelete: Cascade)
+  application          OutpassApplication? @relation(fields: [application_id], references: [id], onDelete: Cascade)
+
+  @@index([recipient_staff_id, is_read, created_at], map: "idx_notifications_staff_unread")
+  @@index([recipient_student_id, is_read, created_at], map: "idx_notifications_student_unread")
+  @@index([application_id, created_at], map: "idx_notifications_app")
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actor_type  String
+  actor_id    String?
+  action      String
+  entity_type String
+  entity_id   String?
+  metadata    String   @default("{}")
+  ip_address  String?
+  user_agent  String?
+  created_at  DateTime @default(now())
+
+  @@index([created_at], map: "idx_audit_logs_created")
+  @@index([entity_type, entity_id, created_at], map: "idx_audit_logs_entity")
+  @@index([actor_type, actor_id, created_at], map: "idx_audit_logs_actor")
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  key           String     @id
+  value         String
+  description   String?
+  updated_by_id String?
+  updated_at    DateTime   @updatedAt
+
+  updated_by    StaffUser? @relation("SettingsUpdatedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}

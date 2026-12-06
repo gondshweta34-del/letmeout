@@ -1,0 +1,36 @@
+:root {
+  /* Brand Primary (Institutional Navy / Blue) */
+  --color-primary-900: #0F2942;
+  --color-primary-700: #1E3A8A;
+  --color-primary-600: #1D4ED8;
+
+  /* Surfaces & Borders */
+  --color-bg-canvas: #F8FAFC;
+  --color-bg-card: #FFFFFF;
+  --color-bg-muted: #F1F5F9;
+  --color-border-default: #E2E8F0;
+  --color-border-focus: #1D4ED8;
+
+  /* Typography Colors */
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748B;
+
+  /* Typography Families */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html,
+body,
+#root {
+  max-width: 100vw;
+  overflow-x: hidden;
+  font-family: var(--font-sans);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}

@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds & caches
+dist/
+build/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Databases & local storage
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+backend/prisma/dev.db*
+uploads/
+storage/
+backend/storage/
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
