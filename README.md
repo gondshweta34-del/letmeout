@@ -90,3 +90,9 @@ outpass/
    npm run dev
    ```
 4. Verify API health: `GET http://localhost:3001/api/v1/health`
+
+## Vercel Services
+
+The root `vercel.json` routes `/api/*` requests to the Fastify backend and all remaining paths to the Vite frontend. The frontend calls the backend through same-origin `/api/v1/...` URLs, so no service binding is required.
+
+The current SQLite database and filesystem upload storage are local and are not durable across Vercel Function instances. Migrate to a managed persistent database and object storage before using this deployment for production data.

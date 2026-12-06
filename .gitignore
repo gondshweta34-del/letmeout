@@ -9,6 +9,7 @@ build/
 .vite/
 *.tsbuildinfo
 coverage/
+.vercel/
 
 # Environment & secrets
 .env
